@@ -66,12 +66,20 @@ class LibraryTest(unittest.TestCase):
             (root / "items").mkdir()
             (root / "blyg.json").write_text(json.dumps({"blyg": "0.3", "title": "T", "items": "items/index.json"}))
             (root / "items/index.json").write_text(json.dumps({"items": [{"id": item_id}]}))
-            (root / f"items/{item_id}.json").write_text(json.dumps(
-                {"id": item_id, "content_md": "Stigmergy is coordination through traces.", "updated": "2026-09-01T00:00:00Z"}))
+            (root / f"items/{item_id}.json").write_text(json.dumps({
+                "id": item_id, "updated": "2026-09-01T00:00:00Z",
+                "content_md": "![[1vgtgz0gq5b2c9k7d3m8r4n6xy]]\n\nStigmergy is coordination through traces.",
+                "transclusions": [{"id": "1vgtgz0gq5b2c9k7d3m8r4n6xy", "version": 1, "origin": "https://other.example/",
+                                   "cited": {"source": "Other blyg"}},
+                                  {"id": "2jaz1wx6t3q9s4gw86qm8pk0gj", "version": 1}]}))
             notes = library.fetch_blyg(root.as_uri() + "/")
         self.assertEqual(len(notes), 1)
-        self.assertEqual(notes[0]["date"], "2026-09-01")
-        self.assertEqual(notes[0]["blyg_id"], item_id)
+        n = notes[0]
+        self.assertEqual(n["date"], "2026-09-01")
+        self.assertEqual(n["blyg_id"], item_id)
+        self.assertEqual(n["title"], "Stigmergy is coordination through traces.")  # not the quoted id
+        self.assertEqual(n["links"], ["2jaz1wx6t3q9s4gw86qm8pk0gj"])  # own-origin quote
+        self.assertEqual(n["quotes"], [{"origin": "https://other.example/", "source": "Other blyg"}])
 
 
 class GrowTest(unittest.TestCase):
@@ -133,6 +141,24 @@ class GrowTest(unittest.TestCase):
         self.assertIn(notes[2]["id"], placed)  # not answered: falls back to word matching
         G.place_with_model(Fake({}), items, taxonomy, cache)
         self.assertEqual(len(calls), 2)  # second run only asks about what the model didn't answer
+
+    def test_voices_count_other_blygs_per_theme(self):
+        notes, books = self.lib()
+        notes[0]["quotes"] = [{"origin": "https://other.example/", "source": "Other blyg"}]
+        notes[1]["quotes"] = [{"origin": "https://other.example/", "source": "Other blyg"}]
+        p = G.grow({"notes": notes, "books": books}, Model({}), Store(), self.TODAY)
+        self.assertEqual(p["voices"][0]["count"], 2)
+        self.assertEqual(p["voices"][0]["themes"], {"Decisions": 2})
+        self.assertTrue(any("other blyg" in o["text"] for o in p["observations"]))
+
+    def test_no_tags_or_folders_falls_back_to_recurring_words(self):
+        texts = ["The harbour cranes moved containers all night"] * 4 + ["Sourdough needs a slow overnight ferment"] * 4
+        notes = library.parse_notes([{"path": f"v/n{i}.md", "text": f"{t}, entry {i}. https://example.com/x"} for i, t in enumerate(texts)])
+        themes, basis = G.taxonomy_from_structure(notes)
+        self.assertEqual(basis, "words")
+        names = {t["name"] for t in themes}
+        self.assertTrue({"Harbour", "Sourdough"} & names or {"Cranes", "Ferment"} & names, names)
+        self.assertNotIn("Https", names)
 
     def test_parse_json_strips_reasoning(self):
         self.assertEqual(parse_json('<think>{"x":0}</think>```json\n{"ok": true}\n```'), {"ok": True})
