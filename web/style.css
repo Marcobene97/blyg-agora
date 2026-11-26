@@ -124,6 +124,9 @@ input:focus { outline: 1px solid var(--accent); }
 .legend .dot.dim { opacity: 0.35; }
 .legend .gem { width: 8px; height: 8px; transform: rotate(45deg); background: var(--warn); display: inline-block; }
 .legend .gem.hollow { background: none; border: 1px solid var(--warn); }
+.legend .gem.voice { background: none; border: 1px solid #d6c8ff; }
+.hint.or { margin: 14px 0 8px; }
+.copy { margin-top: 14px; width: 100%; }
 .legend .arc { width: 16px; height: 8px; border: 1px solid #bfe9ff; border-bottom: 0; border-radius: 10px 10px 0 0; }
 
 .close { position: absolute; top: 8px; right: 10px; background: none; border: 0; font-size: 20px; color: var(--dim); }

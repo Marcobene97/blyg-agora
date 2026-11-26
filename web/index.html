@@ -28,16 +28,18 @@
     <ol class="steps">
       <li class="step">
         <h2><span class="n">1</span>Your writing</h2>
-        <p class="hint">A folder of markdown notes: Obsidian, Logseq, or plain <code>.md</code> files. You can also add a published blyg.</p>
+        <p class="hint">Your blyg's address. Grove reads it over the Blygger protocol, including the other blygs you quote.</p>
+        <form id="blyg-form" class="inline">
+          <input id="blyg-url" type="url" placeholder="https://your-blyg.example/" aria-label="Your blyg's address">
+          <button type="submit" class="ghost" id="blyg-add">Read my blyg</button>
+        </form>
+        <p class="muted small" id="blyg-status"></p>
+        <p class="hint or">And, or instead, a folder of markdown notes: Obsidian, Logseq or plain <code>.md</code>.</p>
         <div id="drop" class="drop" tabindex="0">
           <p><strong>Drop a notes folder here</strong> or <button class="link" id="pick-folder" type="button">choose one</button></p>
           <p class="muted" id="notes-status">Nothing added yet.</p>
         </div>
         <input id="folder-input" type="file" webkitdirectory multiple hidden>
-        <form id="blyg-form" class="inline">
-          <input id="blyg-url" type="url" placeholder="https://example.com/blyg/" aria-label="Blyg address">
-          <button type="submit" class="ghost">Add blyg</button>
-        </form>
       </li>
       <li class="step">
         <h2><span class="n">2</span>Your reading <span class="opt">optional</span></h2>
@@ -97,6 +99,7 @@
       <label><input type="checkbox" data-layer="2" checked><span>L2</span> Threads</label>
       <label><input type="checkbox" data-layer="3" checked><span>L3</span> Notes &amp; books</label>
       <label><input type="checkbox" data-layer="bridges" checked><span>⌒</span> Bridges</label>
+      <label><input type="checkbox" data-layer="voices" checked><span>◇</span> Other blygs</label>
     </div>
     <h3>Themes</h3>
     <ul id="outline" class="outline"></ul>
@@ -105,6 +108,7 @@
       <p><i class="dot dim"></i>brightness: how recently</p>
       <p><i class="gem"></i>books read · <i class="gem hollow"></i>to read</p>
       <p><i class="arc"></i>notes linking two themes</p>
+      <p><i class="gem voice"></i>other blygs you quote</p>
     </div>
   </aside>
 

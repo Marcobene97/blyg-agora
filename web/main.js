@@ -107,15 +107,18 @@ function setupWelcome() {
     e.preventDefault();
     const url = $('#blyg-url').value.trim();
     if (!url) return;
+    const status = $('#blyg-status');
+    $('#blyg-add').disabled = true;
+    status.textContent = 'Reading the blyg: manifest, archive index, then every item…';
     try {
-      toast('Reading the blyg…');
       const s = await api('/api/blyg', { url });
-      toast(`Added. Your library now has ${plural(s.notes, 'note')}.`);
-      $('#blyg-url').value = '';
+      status.textContent = `Read. Your library now has ${plural(s.notes, 'note')}.`;
       libraryReady = s.notes + s.books > 0 && !s.sample;
       updateGrowButton();
     } catch (err) {
-      toast(err.message, true);
+      status.textContent = `Could not read it: ${err.message}`;
+    } finally {
+      $('#blyg-add').disabled = false;
     }
   });
   $('#grow-btn').addEventListener('click', () => growFlow(false));
@@ -170,7 +173,7 @@ function modelOptions(host) {
       `I agree to send note titles and the first 280 characters of each note to ${who}.`);
     host.append(opt(value, title, 'Better themes on large libraries. Leaves this computer.', [key, consent]));
   }
-  host.append(opt('none', 'No model', 'Grove groups notes by your own tags or folders.'));
+  host.append(opt('none', 'No model', 'A rough grouping by your own tags, folders or recurring words. A model gives far better themes.'));
 }
 
 function readModelChoice(host) {
@@ -272,7 +275,7 @@ async function openGrove() {
   show('grove');
   $('#sample-banner').hidden = !state.library.sample;
   const basis = { model: `sorted by ${grove.meta.model}`, tags: 'grouped by your tags', folders: 'grouped by your folders',
-                  years: 'grouped by year', sample: 'sample' }[grove.meta.basis] || '';
+                  years: 'grouped by year', words: 'grouped by your recurring words', sample: 'sample' }[grove.meta.basis] || '';
   $('#meta').textContent = [plural(grove.counts.notes, 'note'), plural(grove.counts.books, 'book'),
     plural(grove.counts.themes, 'theme'), basis].join(' · ');
   try {
@@ -308,6 +311,7 @@ function renderObservations() {
       if (f.theme) select({ type: 'theme', theme: f.theme });
       else if (f.bridge) select({ type: 'bridge', bridge: f.bridge });
       else if (f.item) select({ type: 'item', item: f.item });
+      else if (f.voice) select({ type: 'voice', voice: f.voice });
     } } }, o.text)));
 }
 
@@ -321,7 +325,7 @@ function itemButton(id) {
 
 function select(sel) {
   if (!grove) return;
-  scene?.focus(sel ? { theme: sel.theme, thread: sel.thread, item: sel.item, bridge: sel.bridge } : null);
+  scene?.focus(sel ? { theme: sel.theme, thread: sel.thread, item: sel.item, bridge: sel.bridge, voice: sel.voice } : null);
   document.querySelectorAll('#outline [data-theme]').forEach((b) => b.classList.toggle('on', sel?.theme === b.dataset.theme));
   const panel = $('#detail'), body = $('#detail-body');
   if (!sel) return void (panel.hidden = true);
@@ -355,6 +359,21 @@ function detail(sel) {
       next.length ? h('ul', { class: 'd-list' }, next.map((r) => itemButton(r.book))) : null,
       recent.length ? h('p', { class: 'd-section' }, 'Most recent notes') : null,
       h('ul', { class: 'd-list' }, recent.map(itemButton)),
+      h('button', { class: 'ghost copy', type: 'button', on: { click: () => copyPost(t) } }, 'Copy as blyg post'),
+    ];
+  }
+  if (sel.type === 'voice') {
+    const v = grove.voices.find((x) => x.origin === sel.voice);
+    return [
+      h('p', { class: 'd-kicker' }, 'Another blyg'),
+      h('h2', { class: 'd-title' }, v.source),
+      h('p', { class: 'd-about' }, `Your writing quotes or answers it ${v.count === 1 ? 'once' : `${v.count} times`}.`),
+      h('a', { class: 'd-link', href: v.origin, target: '_blank', rel: 'noopener' }, v.origin.replace(/^https?:\/\//, '')),
+      h('p', { class: 'd-section' }, 'Where you quote it'),
+      h('ul', { class: 'd-list' }, Object.entries(v.themes).map(([name, n]) => h('li', {},
+        h('button', { type: 'button', on: { click: () => select({ type: 'theme', theme: name }) } }, name, h('span', { class: 'sub' }, plural(n, 'quote')))))),
+      h('p', { class: 'd-section' }, 'Your items that quote it'),
+      h('ul', { class: 'd-list' }, v.items.map(itemButton)),
     ];
   }
   if (sel.type === 'thread') {
@@ -395,6 +414,29 @@ function detail(sel) {
       it.also ? h('span', { class: 'chip active' }, `also ${it.also}`) : null),
     h('p', { class: 'd-snippet' }, it.snippet),
     it.url ? h('a', { class: 'd-link', href: it.url, target: '_blank', rel: 'noopener' }, 'Open the original') : it.path ? h('p', { class: 'muted small' }, it.path) : null];
+}
+
+// A theme as a draft post for your blyg: items from your blyg are quoted with the
+// protocol's own transclusion directive, so your client bakes them in on publish.
+async function copyPost(t) {
+  const lines = [`# ${t.name}`, ''];
+  if (t.about) lines.push(t.about, '');
+  lines.push(`${plural(t.notes, 'note')} so far; ${t.books_read} ${t.books_read === 1 ? 'book' : 'books'} read on it.`, '');
+  for (const th of t.threads) {
+    if (!th.notes.length) continue;
+    lines.push(`## ${th.name}`, '');
+    for (const id of th.notes.slice(0, 3)) {
+      const it = grove.items[id];
+      lines.push(it.blyg_id ? `![[${it.blyg_id}]]` : `- ${it.title}`, '');
+    }
+  }
+  const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Copied. Paste it into your blyg client to publish.');
+  } catch {
+    toast('Could not reach the clipboard here.', true);
+  }
 }
 
 // ------------------------------------------------------------------ chrome

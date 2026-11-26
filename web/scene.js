@@ -157,7 +157,7 @@ export function createScene(stage, labelHost) {
     clear();
     grove = data;
     const themes = data.themes, today = data.meta.today;
-    const g1 = group('1'), g2 = group('2'), g3 = group('3'), gb = group('bridges'), g0 = group('0');
+    const g1 = group('1'), g2 = group('2'), g3 = group('3'), gb = group('bridges'), gv = group('voices'), g0 = group('0');
 
     const footprint = themes.map((t) => 7 + 2.3 * Math.max(1, t.threads.length));
     const total = footprint.reduce((a, r) => a + r + 6, 0);
@@ -313,6 +313,33 @@ export function createScene(stage, labelHost) {
       }
     }
 
+    // other blygs you quote: distant voices on an outer ring, tied to the themes where you quote them
+    const voices = data.voices || [];
+    voices.forEach((v, i) => {
+      const a = (i / voices.length) * Math.PI * 2 + 0.3, rad = outer + 22;
+      const p = new THREE.Vector3(Math.cos(a) * rad, LAYER_Y[1] + 8, Math.sin(a) * rad);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.9 + 0.25 * Math.sqrt(v.count)),
+                                 new THREE.MeshBasicMaterial({ color: 0xd6c8ff, wireframe: true, transparent: true, opacity: 0.9 }));
+      gem.position.copy(p);
+      const shine = glow(0xb9a6ff, 5, 0.5);
+      shine.position.copy(p);
+      gem.userData = { type: 'voice', origin: v.origin, base: gem.material.color.clone(), glow: shine, spin: true };
+      gv.add(gem, shine);
+      pickables.push(gem);
+      const l = label(v.source, 'lbl-thread', '#d6c8ff');
+      l.position.set(p.x, p.y + 2.4, p.z);
+      gv.add(l);
+      nodes.push({ kind: 'voice', origin: v.origin, themes: Object.keys(v.themes), obj: gem, label: l, pos: p });
+      for (const [theme, n] of Object.entries(v.themes)) {
+        const tp = themePos[theme];
+        if (!tp) continue;
+        const mid = p.clone().add(tp).multiplyScalar(0.5);
+        mid.y += 8;
+        const edge = tube(new THREE.QuadraticBezierCurve3(p, mid, tp), 0.03 + 0.02 * Math.sqrt(n), new THREE.Color(0xb9a6ff), 0.35, gv);
+        nodes.push({ kind: 'voiceEdge', origin: v.origin, theme, obj: edge });
+      }
+    });
+
     // items no theme could hold drift around the outside, in grey, so nothing is hidden
     if (data.unplaced.length) {
       const pos = [], rad = outer + 10;
@@ -347,6 +374,7 @@ export function createScene(stage, labelHost) {
   function isLit(theme, thread) {
     const f = focusState;
     if (!f) return true;
+    if (f.voice) return theme in (grove.voices.find((v) => v.origin === f.voice)?.themes || {});
     if (f.bridge) return f.bridge.includes(theme);
     if (f.item) {
       const it = grove.items[f.item];
@@ -358,9 +386,12 @@ export function createScene(stage, labelHost) {
 
   function applyFocus() {
     for (const n of nodes) {
-      const lit = n.kind === 'bridge'
-        ? !focusState || (focusState.bridge && focusState.bridge.includes(n.a) && focusState.bridge.includes(n.b)) || [n.a, n.b].includes(focusState.theme)
-        : isLit(n.theme, n.thread);
+      const f = focusState;
+      let lit;
+      if (n.kind === 'bridge') lit = !f || (f.bridge && f.bridge.includes(n.a) && f.bridge.includes(n.b)) || [n.a, n.b].includes(f.theme);
+      else if (n.kind === 'voice') lit = !f || f.voice === n.origin || n.themes.includes(f.theme);
+      else if (n.kind === 'voiceEdge') lit = !f || f.voice === n.origin || f.theme === n.theme;
+      else lit = isLit(n.theme, n.thread);
       const k = lit ? 1 : 0.12;
       const ud = n.obj.userData;
       if (ud.base) n.obj.material.color.copy(ud.base).multiplyScalar(k);
@@ -396,6 +427,7 @@ export function createScene(stage, labelHost) {
       }
       return null;
     }
+    if (sel.voice) return nodes.find((n) => n.kind === 'voice' && n.origin === sel.voice)?.pos.clone();
     if (sel.bridge) return nodes.find((n) => n.kind === 'bridge' && sel.bridge.includes(n.a) && sel.bridge.includes(n.b))?.pos.clone();
     if (sel.thread) return nodes.find((n) => n.kind === 'thread' && n.theme === sel.theme && n.thread === sel.thread)?.pos.clone();
     return nodes.find((n) => n.kind === 'theme' && n.theme === sel.theme)?.pos.clone();
@@ -415,7 +447,7 @@ export function createScene(stage, labelHost) {
     if (p) {
       halo.position.copy(p);
       halo.scale.setScalar(focusState.item ? 5 : focusState.thread ? 8 : 12);
-      flyTo(p, focusState.item ? 18 : focusState.thread ? 30 : focusState.bridge ? 70 : 48);
+      flyTo(p, focusState.item ? 18 : focusState.thread ? 30 : focusState.bridge ? 70 : focusState.voice ? 55 : 48);
     } else if (overview) {
       tweens = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: overview.pos.clone(), toTarget: overview.target.clone() };
     }
@@ -442,6 +474,7 @@ export function createScene(stage, labelHost) {
       if (ud.type === 'theme') return { type: 'theme', theme: ud.theme };
       if (ud.type === 'thread') return { type: 'thread', theme: ud.theme, thread: ud.thread };
       if (ud.type === 'bridge') return { type: 'bridge', bridge: [ud.a, ud.b] };
+      if (ud.type === 'voice') return { type: 'voice', voice: ud.origin };
     }
     return null;
   }
@@ -458,6 +491,10 @@ export function createScene(stage, labelHost) {
       return { title: t.name, sub: `${t.notes} notes · ${t.books_read} books read · ${t.momentum}` };
     }
     if (hit.type === 'thread') return { title: hit.thread, sub: hit.theme };
+    if (hit.type === 'voice') {
+      const v = grove.voices.find((x) => x.origin === hit.voice);
+      return { title: v.source, sub: `another blyg · quoted ${v.count}× · in ${Object.keys(v.themes).join(', ') || 'no theme'}` };
+    }
     const b = grove.bridges.find((x) => hit.bridge.includes(x.a) && hit.bridge.includes(x.b));
     return { title: `${b.a} ↔ ${b.b}`, sub: `${b.count} notes link these themes` };
   }
