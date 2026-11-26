@@ -1,0 +1,32 @@
+{
+  "llm": {
+    "provider": "",
+    "base_url": "http://localhost:11434/v1",
+    "model": "llama3.2",
+    "api_key_env": "",
+    "temperature": 0.2
+  },
+  "blyg": {
+    "origin": "https://yourdomain.example/blyg/",
+    "title": "agora",
+    "author_name": "Your Handle",
+    "author_url": "https://github.com/yourhandle",
+    "generator_url": "https://github.com/Marcobene97/blyg-agora"
+  },
+  "sources": {
+    "blyg_origins": [],
+    "blog_dirs": [],
+    "logseq_dir": "",
+    "goodreads_csv": ""
+  },
+  "paths": {
+    "state": "state",
+    "site": "site",
+    "blyg_out": "blyg-out",
+    "web": "web"
+  },
+  "publish": {
+    "autofill_tk": true,
+    "stale_days": 45
+  }
+}
