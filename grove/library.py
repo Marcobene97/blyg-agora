@@ -8,6 +8,7 @@ import json
 import re
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 NOTE_EXTENSIONS = (".md", ".markdown", ".txt")
@@ -162,39 +163,73 @@ def _fetch_json(url: str, timeout: float = 10.0):
         return json.loads(resp.read(5_000_000).decode("utf-8"))
 
 
-def fetch_blyg(origin: str, limit: int = 300) -> list[dict]:
-    """Read a published blyg: manifest -> archive index -> item documents."""
+def _blyg_title(text: str) -> str:
+    """Blyg items have no titles; use the first line that is the author's own words."""
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith(("![[", ">", "```")):
+            continue
+        line = re.sub(r"\[\[[^\]]*\]\]|[#>*_`!\[\]]", "", line).strip()
+        if line:
+            return line[:90] + ("…" if len(line) > 90 else "")
+    return "Untitled fragment"
+
+
+def fetch_blyg(origin: str, limit: int = 400) -> list[dict]:
+    """Read a published blyg: manifest -> archive index -> item documents (fetched in parallel)."""
     origin = origin.strip()
+    if origin.endswith("blyg.json"):
+        origin = origin[: -len("blyg.json")]
     if not origin.endswith("/"):
-        origin = origin[: -len("blyg.json")] if origin.endswith("blyg.json") else origin + "/"
+        origin += "/"
     manifest = _fetch_json(origin + "blyg.json")
     index = _fetch_json(urllib.parse.urljoin(origin, manifest.get("items") or "items/index.json"))
-    entries = [e if isinstance(e, dict) else {"id": e} for e in index.get("items", [])][:limit]
-    notes = []
-    for entry in entries:
-        item_id = str(entry.get("id", "")).lower()
-        if not re.fullmatch(r"[0-9a-z]{26}", item_id):
-            continue
+    ids = [str((e if isinstance(e, dict) else {"id": e}).get("id", "")).lower() for e in index.get("items", [])]
+    ids = [i for i in ids if re.fullmatch(r"[0-9a-z]{26}", i)][:limit]
+
+    def get(item_id):
         try:
-            item = _fetch_json(urllib.parse.urljoin(origin, f"items/{item_id}.json"))
+            return _fetch_json(urllib.parse.urljoin(origin, f"items/{item_id}.json"))
         except (OSError, ValueError):
+            return None
+
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        items = list(pool.map(get, ids))
+
+    own = origin.rstrip("/")
+    notes = []
+    for item_id, item in zip(ids, items):
+        if not item or item.get("withdrawn"):
             continue
         text = (item.get("content_md") or "").strip()
-        if len(text) < 20 or item.get("withdrawn"):
+        if len(text) < 20:
             continue
-        first = re.sub(r"[#>*_`\[\]!]", "", text.split("\n", 1)[0]).strip()
+        links, quotes = set(), []
+        refs = [t for t in item.get("transclusions") or [] if isinstance(t, dict)]
+        if isinstance(item.get("stub_of"), dict):
+            refs.append(item["stub_of"])
+        for ref in refs:
+            ref_origin = str(ref.get("origin") or "").rstrip("/")
+            if not ref_origin or ref_origin == own:
+                if ref.get("id"):
+                    links.add(str(ref["id"]).lower())
+            else:
+                cited = ref.get("cited") if isinstance(ref.get("cited"), dict) else {}
+                quotes.append({"origin": ref_origin + "/", "source": str(cited.get("source") or "")[:80]})
         notes.append({
             "id": _id("blyg", origin, item_id),
             "kind": "note",
-            "title": (first[:90] + "…") if len(first) > 90 else first,
+            "title": _blyg_title(text),
             "text": text[:MAX_NOTE_CHARS],
             "date": _iso_date(item.get("updated") or item.get("created") or ""),
             "tags": [],
-            "links": sorted({t.get("id", "") for t in item.get("transclusions") or [] if isinstance(t, dict)}),
+            "links": sorted(links),
+            "quotes": quotes,
             "folder": manifest.get("title", ""),
             "path": "",
             "url": urllib.parse.urljoin(origin, item.get("page") or f"items/{item_id}/"),
             "blyg_id": item_id,
+            "origin": origin,
             "source": "blyg",
         })
     return notes
