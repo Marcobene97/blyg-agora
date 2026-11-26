@@ -1,0 +1,21 @@
+Book Id,Title,Author,My Rating,Date Read,Date Added,Bookshelves,Exclusive Shelf
+1001,On the Shortness of Life,Seneca,0,,2025/07/05,decisions,to-read
+1002,The Prince,Niccolo Machiavelli,0,,2025/09/03,decisions,to-read
+1003,Discourses,Epictetus,0,,2025/10/12,decisions,to-read
+1004,Candide,Voltaire,4,2026/01/17,2025/01/17,decisions,read
+1005,The Book of Tea,Kakuzo Okakura,5,2026/02/14,2025/02/14,craft,read
+1006,Walden,Henry David Thoreau,5,2026/04/03,2025/01/03,craft,read
+1007,The Craft of the Japanese Sword,Leon Kapp,0,,2025/04/04,craft,to-read
+1008,The Death and Life of Great American Cities,Jane Jacobs,5,2026/10/02,2025/01/02,cities,read
+1009,Invisible Cities,Italo Calvino,4,2026/04/02,2025/05/02,cities,read
+1010,The Image of the City,Kevin Lynch,3,2026/07/05,2025/10/05,cities,read
+1011,A Pattern Language,Christopher Alexander,4,2026/05/18,2025/02/18,cities,read
+1012,The Social Life of Small Urban Spaces,William H. Whyte,0,,2025/11/19,cities,to-read
+1013,Thinking in Systems,Donella Meadows,3,2026/04/12,2025/09/12,systems,read
+1014,The Wealth of Nations,Adam Smith,0,,2025/01/19,systems,to-read
+1015,Seeing Like a State,James C. Scott,0,,2025/08/07,systems,to-read
+1016,The Elements of Style,William Strunk Jr.,4,2026/09/14,2025/08/14,writing,read
+1017,Essays,Michel de Montaigne,0,,2025/06/15,writing,to-read
+1018,Letters to a Young Poet,Rainer Maria Rilke,0,,2025/03/08,writing,to-read
+1019,The Natural History of Selborne,Gilbert White,0,,2025/10/03,body,to-read
+1020,Of Walking in Ice,Werner Herzog,5,2026/05/17,2025/06/17,body,read

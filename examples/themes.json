@@ -1,0 +1,96 @@
+{
+  "themes": [
+    {
+      "name": "Decisions",
+      "about": "How I decide under uncertainty, and what outcomes teach.",
+      "threads": [
+        {
+          "name": "Uncertainty",
+          "about": "probability risk bets odds unknowns confidence"
+        },
+        {
+          "name": "Second-Order Effects",
+          "about": "consequences downstream effects ripple later"
+        },
+        {
+          "name": "Pre-mortems",
+          "about": "premortem failure review journal hindsight mistakes"
+        }
+      ]
+    },
+    {
+      "name": "Craft",
+      "about": "Getting better at the work itself.",
+      "threads": [
+        {
+          "name": "Deep Work",
+          "about": "focus attention distraction mornings blocks quiet"
+        },
+        {
+          "name": "Apprenticeship",
+          "about": "mentor apprentice learning practice skill master"
+        },
+        {
+          "name": "Tools",
+          "about": "tools notebook software workshop setup pencil"
+        }
+      ]
+    },
+    {
+      "name": "Cities",
+      "about": "Streets, places and how people use them.",
+      "threads": [
+        {
+          "name": "Walkability",
+          "about": "walking streets sidewalks cars transit"
+        },
+        {
+          "name": "Public Space",
+          "about": "squares parks benches plaza strangers"
+        }
+      ]
+    },
+    {
+      "name": "Systems",
+      "about": "Feedback, incentives and the shape of organisations.",
+      "threads": [
+        {
+          "name": "Feedback Loops",
+          "about": "loops delays stocks flows feedback oscillation"
+        },
+        {
+          "name": "Incentives",
+          "about": "incentives metrics rewards targets goodhart"
+        }
+      ]
+    },
+    {
+      "name": "Writing",
+      "about": "Thinking on the page.",
+      "threads": [
+        {
+          "name": "Clarity",
+          "about": "clear sentences plain words editing cutting"
+        },
+        {
+          "name": "Essays",
+          "about": "essay draft argument publish blyg"
+        }
+      ]
+    },
+    {
+      "name": "Body",
+      "about": "Sleep, training and energy.",
+      "threads": [
+        {
+          "name": "Sleep",
+          "about": "sleep night rest tired"
+        },
+        {
+          "name": "Training",
+          "about": "running strength training gym"
+        }
+      ]
+    }
+  ]
+}
