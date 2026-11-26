@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grove</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+<script type="module" src="/main.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="labels"></div>
+<div id="tooltip" hidden></div>
+
+<!-- first run, and "Add" later -->
+<section id="welcome" class="screen" hidden>
+  <div class="welcome-card">
+    <header class="brand">
+      <img src="/icon.svg" alt="" width="40" height="40">
+      <div>
+        <h1>Grove</h1>
+        <p class="lede">See the shape of your thinking: your notes and reading as a tree of themes, in layers.</p>
+      </div>
+    </header>
+
+    <ol class="steps">
+      <li class="step">
+        <h2><span class="n">1</span>Your writing</h2>
+        <p class="hint">A folder of markdown notes: Obsidian, Logseq, or plain <code>.md</code> files. You can also add a published blyg.</p>
+        <div id="drop" class="drop" tabindex="0">
+          <p><strong>Drop a notes folder here</strong> or <button class="link" id="pick-folder" type="button">choose one</button></p>
+          <p class="muted" id="notes-status">Nothing added yet.</p>
+        </div>
+        <input id="folder-input" type="file" webkitdirectory multiple hidden>
+        <form id="blyg-form" class="inline">
+          <input id="blyg-url" type="url" placeholder="https://example.com/blyg/" aria-label="Blyg address">
+          <button type="submit" class="ghost">Add blyg</button>
+        </form>
+      </li>
+      <li class="step">
+        <h2><span class="n">2</span>Your reading <span class="opt">optional</span></h2>
+        <p class="hint">Your Goodreads export. On Goodreads: My Books → Import and export → Export library.</p>
+        <label class="file-btn">
+          <input id="csv-input" type="file" accept=".csv,text/csv" hidden>
+          <span>Choose the .csv file</span>
+        </label>
+        <p class="muted" id="books-status"></p>
+      </li>
+      <li class="step">
+        <h2><span class="n">3</span>Who sorts it</h2>
+        <p class="hint">A language model names your themes and places each note. A model on this computer keeps everything private.</p>
+        <div id="model-options" class="options"></div>
+      </li>
+    </ol>
+
+    <footer class="actions">
+      <button id="grow-btn" class="primary" type="button" disabled>Grow my grove</button>
+      <button id="sample-btn" class="ghost" type="button">Explore a sample grove</button>
+      <button id="cancel-add" class="ghost" type="button" hidden>Back to my grove</button>
+    </footer>
+    <p class="muted small privacy">Your files are read in this window and kept in <code>~/.local/share/grove</code>. Nothing leaves this computer unless you choose a cloud model above.</p>
+  </div>
+</section>
+
+<!-- growing -->
+<section id="growing" class="screen" hidden>
+  <div class="growing-card">
+    <div class="pulse"></div>
+    <p id="grow-stage">Starting</p>
+    <div class="bar"><div id="grow-bar"></div></div>
+    <p class="muted small" id="grow-detail"></p>
+  </div>
+</section>
+
+<!-- the grove -->
+<section id="grove" hidden>
+  <header class="topbar">
+    <div class="wordmark"><img src="/icon.svg" alt="" width="22" height="22"> GROVE</div>
+    <div class="meta" id="meta"></div>
+    <nav>
+      <button class="ghost" id="add-btn" type="button">Add</button>
+      <button class="ghost" id="regrow-btn" type="button">Re-grow</button>
+      <button class="ghost" id="settings-btn" type="button">Settings</button>
+    </nav>
+  </header>
+
+  <div id="sample-banner" class="banner" hidden>
+    This is a sample grove with invented notes. <button class="link" id="use-mine" type="button">Use my own notes</button>
+  </div>
+
+  <aside class="panel left">
+    <h3>Layers</h3>
+    <div class="layers" id="layers">
+      <label><input type="checkbox" data-layer="1" checked><span>L1</span> Themes</label>
+      <label><input type="checkbox" data-layer="2" checked><span>L2</span> Threads</label>
+      <label><input type="checkbox" data-layer="3" checked><span>L3</span> Notes &amp; books</label>
+      <label><input type="checkbox" data-layer="bridges" checked><span>⌒</span> Bridges</label>
+    </div>
+    <h3>Themes</h3>
+    <ul id="outline" class="outline"></ul>
+    <div class="legend">
+      <p><i class="dot"></i>size: how much you wrote</p>
+      <p><i class="dot dim"></i>brightness: how recently</p>
+      <p><i class="gem"></i>books read · <i class="gem hollow"></i>to read</p>
+      <p><i class="arc"></i>notes linking two themes</p>
+    </div>
+  </aside>
+
+  <aside class="panel right" id="detail" hidden>
+    <button class="close" id="detail-close" type="button" aria-label="Close">×</button>
+    <div id="detail-body"></div>
+  </aside>
+
+  <footer class="observations" id="observations"></footer>
+</section>
+
+<!-- settings -->
+<dialog id="settings">
+  <form method="dialog" class="settings-card">
+    <h2>Settings</h2>
+    <h3>Who sorts it</h3>
+    <div id="settings-models" class="options"></div>
+    <h3>Themes</h3>
+    <p class="hint">Re-grow keeps your themes and places new notes. Rethink starts the tree from scratch.</p>
+    <button id="rethink-btn" class="ghost" type="button">Rethink my themes</button>
+    <h3>Your data</h3>
+    <p class="hint">Everything Grove knows is in <code>~/.local/share/grove</code>.</p>
+    <button id="reset-btn" class="danger" type="button">Delete all Grove data</button>
+    <footer class="actions"><button class="primary" value="close">Done</button></footer>
+  </form>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+<noscript>Grove needs JavaScript.</noscript>
+</body>
+</html>
