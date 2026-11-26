@@ -24,7 +24,11 @@ most my myself no nor not now of off on once only or other our ours ourselves ou
 so some such than that the their theirs them themselves then there these they this those through to too
 under until up very was we were what when where which while who whom why will with would you your yours
 yourself yourselves one two get got make made thing things really much many way ways still even every
-use used using new note notes today week day book books read reading""".split())
+use used using new note notes today week day book books read reading might take great good need want think know
+time said well first last going actually maybe probably perhaps quite rather something anything everything nothing
+people point part kind sort lot lots bit look looks looking seems seem seemed back across around another without
+within always never often sometimes yet already untitled fragment post posts write wrote written thing's that's
+it's don't i'm isn't doesn't can't won't""".split())
 
 TAXONOMY_SYSTEM = """You organise one person's private notes and reading into a small tree of themes.
 Return JSON: {"themes":[{"name":"...","about":"one short sentence","threads":[{"name":"...","about":"one short sentence"}]}]}
@@ -119,6 +123,9 @@ def taxonomy_from_structure(notes: list[dict]) -> tuple[list[dict], str]:
         basis, key_of, counts = "folders", (lambda x: [f"folder:{x['folder']}"] if x["folder"] else []), folder_count
         prefix = "folder:"
     else:
+        themes = _taxonomy_from_words(notes)
+        if themes:
+            return themes, "words"
         years = Counter(x["date"][:4] for x in notes if x["date"])
         basis, key_of, counts = "years", (lambda x: [f"year:{x['date'][:4]}"] if x["date"] else []), years
         prefix = "year:"
@@ -136,6 +143,48 @@ def taxonomy_from_structure(notes: list[dict]) -> tuple[list[dict], str]:
     return themes, basis
 
 
+_NOISE = re.compile(r"https?://\S+|!?\[\[[^\]]*\]\]|\]\([^)]*\)|`[^`]*`")
+
+
+def _note_words(note: dict) -> Counter:
+    text = _NOISE.sub(" ", note["title"] + " " + note["title"] + " " + note["text"][:4000]).lower()
+    words = Counter(w for w in re.findall(r"[a-z][a-z']{3,}", text) if w not in _STOP)
+    for w in list(words):  # fold simple plurals into their singular
+        if w.endswith("s") and w[:-1] in words:
+            words[w[:-1]] += words.pop(w)
+    return words
+
+
+def _taxonomy_from_words(notes: list[dict]) -> list[dict]:
+    """Themes from distinctive words: common enough to gather several notes, rare enough
+    to mean something. Overlapping candidates are skipped so themes stay distinct."""
+    if len(notes) < 8:
+        return []
+    words = {n["id"]: _note_words(n) for n in notes}
+    df = Counter(w for c in words.values() for w in c)
+    cap = max(4, int(0.45 * len(notes)))
+    docs_of = {w: {i for i, c in words.items() if w in c} for w, d in df.items() if 3 <= d <= cap}
+    chosen: list[tuple[str, set]] = []
+    covered: set = set()
+    while len(chosen) < 7:
+        # the word that brings the most notes not yet covered, without duplicating a chosen theme
+        best = max((w for w, d in docs_of.items() if all(len(d & c) / len(d | c) < 0.34 for _, c in chosen)),
+                   key=lambda w: (len(docs_of[w] - covered), len(docs_of[w])), default=None)
+        if best is None or len(docs_of[best] - covered) < 2:
+            break
+        chosen.append((best, docs_of.pop(best)))
+        covered |= chosen[-1][1]
+    if len(chosen) < 2:
+        return []
+    themes = []
+    for w, docs in chosen:
+        inner = Counter(x for i in docs for x in words[i] if x != w and df[x] <= cap)
+        threads = [{"name": _title(x), "about": "", "key": f"word:{x}"} for x, c in inner.most_common(3) if c >= 2]
+        threads.append({"name": "Other", "about": "", "key": "*"})
+        themes.append({"name": _title(w), "about": f"Notes where you keep using the word “{w}”.", "key": f"word:{w}", "threads": threads})
+    return themes
+
+
 # ---------------------------------------------------------------- placement
 
 def _item_keys(item: dict) -> set[str]:
@@ -151,6 +200,17 @@ def place_by_structure(items: list[dict], taxonomy: list[dict]) -> dict:
     out = {}
     for item in items:
         keys = _item_keys(item)
+        if any(t.get("key", "").startswith("word:") for t in taxonomy):
+            counts = _note_words(item)
+            keys |= {f"word:{w}" for w in counts}
+            # the theme word this note uses most decides where it lives
+            ranked = sorted(taxonomy, key=lambda t: -counts.get(t["key"][5:], 0))
+            theme = ranked[0] if counts.get(ranked[0]["key"][5:], 0) else None
+            if theme is None:
+                continue
+            thread = next((th for th in theme["threads"] if th.get("key") in keys), theme["threads"][-1])
+            out[item["id"]] = {"theme": theme["name"], "thread": thread["name"], "also": None}
+            continue
         theme = next((t for t in taxonomy if t.get("key") in keys), None)
         if theme is None:
             continue
@@ -248,7 +308,8 @@ def build(notes: list[dict], books: list[dict], taxonomy: list[dict], placements
         entry = {"kind": x["kind"], "title": x["title"], "date": x.get("date", ""),
                  "theme": p.get("theme"), "thread": p.get("thread"), "also": p.get("also")}
         if x["kind"] == "note":
-            entry.update(snippet=_snippet(x["text"], 260), tags=x["tags"][:8], url=x.get("url", ""), path=x.get("path", ""))
+            entry.update(snippet=_snippet(x["text"], 260), tags=x["tags"][:8], url=x.get("url", ""), path=x.get("path", ""),
+                         blyg_id=x.get("blyg_id", ""))
         else:
             entry.update(author=x["author"], shelf=x["shelf"], rating=x["rating"])
         items[x["id"]] = entry
@@ -260,12 +321,14 @@ def build(notes: list[dict], books: list[dict], taxonomy: list[dict], placements
             ids = [k for k, v in items.items() if v["theme"] == t["name"] and v["thread"] == th["name"]]
             note_ids = sorted((k for k in ids if items[k]["kind"] == "note"), key=lambda k: items[k]["date"], reverse=True)
             book_ids = [k for k in ids if items[k]["kind"] == "book"]
-            if not note_ids and not book_ids and th.get("key") == "*":
+            if not note_ids and not book_ids and th.get("key"):  # an empty grouping says nothing
                 continue
             threads.append({"name": th["name"], "about": th["about"], "notes": note_ids, "books": book_ids,
                             "momentum": momentum([items[k]["date"] for k in note_ids], today)})
         note_ids = [k for th in threads for k in th["notes"]]
         book_ids = [k for th in threads for k in th["books"]]
+        if not note_ids and not book_ids and t.get("key"):
+            continue
         dates = [items[k]["date"] for k in note_ids]
         read = sum(1 for k in book_ids if items[k]["shelf"] == "read")
         to_read = [k for k in book_ids if items[k]["shelf"] == "to-read"]
@@ -297,6 +360,23 @@ def build(notes: list[dict], books: list[dict], taxonomy: list[dict], placements
     bridges = sorted(({"a": a, "b": b, "count": len(ids), "items": sorted(ids)[:6]} for (a, b), ids in pairs.items()),
                      key=lambda x: -x["count"])
 
+    # voices: other blygs this writing quotes or answers, and where in the tree it does
+    found: dict = {}
+    for n in notes:
+        theme = items[n["id"]]["theme"]
+        for q in n.get("quotes", []):
+            host = q["origin"].split("//")[-1].strip("/")
+            v = found.setdefault(q["origin"], {"origin": q["origin"], "source": q["source"] or host, "count": 0,
+                                               "themes": Counter(), "items": []})
+            v["count"] += 1
+            v["items"].append(n["id"])
+            if theme:
+                v["themes"][theme] += 1
+    voices = sorted(found.values(), key=lambda v: -v["count"])[:12]
+    for v in voices:
+        v["themes"] = dict(v["themes"].most_common())
+        v["items"] = sorted(set(v["items"]))[:8]
+
     # read next: only books already on the to-read shelf, where current writing outpaces reading
     candidates = []
     for t in themes:
@@ -313,7 +393,8 @@ def build(notes: list[dict], books: list[dict], taxonomy: list[dict], placements
         "meta": {**meta, "today": today},
         "counts": {"notes": len(notes), "books": len(books), "themes": len(themes),
                    "threads": sum(len(t["threads"]) for t in themes), "unplaced": len(unplaced)},
-        "themes": themes, "items": items, "bridges": bridges[:12], "read_next": read_next, "unplaced": unplaced,
+        "themes": themes, "items": items, "bridges": bridges[:12], "voices": voices, "read_next": read_next,
+        "unplaced": unplaced,
     }
     payload["observations"] = observations(payload)
     return payload
@@ -344,6 +425,12 @@ def observations(p: dict) -> list[dict]:
             q = max(quiet, key=lambda t: t["notes"])
             out.append({"text": f"{q['name']} has gone quiet: {q['notes']} notes, the last in {_month(q['last'])}.",
                         "focus": {"theme": q["name"]}})
+    if p.get("voices"):
+        v = p["voices"][0]
+        where = next(iter(v["themes"]), "")
+        n = len(p["voices"])
+        out.append({"text": f"You quote {n} other blyg{'s' if n != 1 else ''}; most often {v['source']}"
+                            + (f", in {where}." if where else "."), "focus": {"voice": v["origin"]}})
     if p["bridges"]:
         b = p["bridges"][0]
         out.append({"text": f"{b['a']} and {b['b']} meet in {b['count']} notes.", "focus": {"bridge": [b["a"], b["b"]]}})
@@ -399,7 +486,7 @@ def grow(library: dict, model: Model, store, today: str, *, rethink: bool = Fals
         placements, warnings = place_with_model(model, items, taxonomy, cache,
                                                 lambda d, t: progress("Placing notes and books", d, t))
         store.save("placements", {tax_hash: cache})
-    elif basis in ("tags", "folders", "years"):
+    elif basis in ("tags", "folders", "years", "words"):
         placements = place_by_structure(notes, taxonomy)
         placements.update(place_by_keywords(books, taxonomy))
     else:
