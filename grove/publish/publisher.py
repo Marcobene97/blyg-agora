@@ -322,6 +322,10 @@ def write_item(cfg: Config, out_dir: Path, item: dict, pin: bool = False) -> Pat
     d = out_dir / "items" / item["id"]
     d.mkdir(parents=True, exist_ok=True)
     p = d / f"{item['id']}.json"
+    if pin:  # §5.2: the changelog entry records that this version is pinned
+        for entry in item.get("changelog", []):
+            if entry.get("version") == item["version"]:
+                entry["pinned"] = True
     p.write_text(json.dumps(item, ensure_ascii=False, indent=2), encoding="utf-8")
     if pin:
         pin_doc = {
@@ -444,19 +448,20 @@ def render_grove_report(
     tree: Tree,
     docs: list[Doc],
     payload: dict,
-    *,
-    now: str | None = None,
 ) -> str:
-    """The daily demo thread: what moved in the grove, gaps found, books grafted."""
-    now = now or _now()
+    """The daily demo thread: what moved in the grove, gaps found, books grafted.
+
+    Contains no timestamps: content_hash covers content_md, so unchanged content
+    must render byte-identical to republish without a version bump.
+    """
     stats = payload["tree"]["stats"]
     gaps = payload["gaps"]
     reading = payload["reading"]
     oracle = payload["oracle"]
 
-    lines: list[str] = ["# grove report", "", f"generated {now} by blyg-agora.", ""]
+    lines: list[str] = ["# grove report", ""]
     lines.append(
-        f"{stats['docs_total']} documents across {len(tree.all_paths()) - 1} branches, "
+        f"{stats['docs_total']} documents across {len(tree.all_paths())} branches, "
         f"{stats['books_total']} books grafted."
     )
     lines.append("")

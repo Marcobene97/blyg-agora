@@ -8,7 +8,7 @@ import secrets
 # Crockford base32, lowercase: no i, l, o, u (spec §5.1).
 ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz"
 ID_LEN = 26
-ID_RE = re.compile(r"^[0-9a-z]{26}$")
+ID_RE = re.compile("^[" + ALPHABET + "]{%d}$" % ID_LEN)
 
 
 def new_id() -> str:
