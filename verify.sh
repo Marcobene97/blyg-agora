@@ -62,5 +62,5 @@ print("   spec spot-checks ok (manifest/index/item/pin/feed/PWA)")
 EOF
 
 echo
-echo "ALL GREEN — repo is submission-ready."
+echo "All checks passed."
 echo "Next: python3 grove.py init  # then edit config.json with your soils + LLM"

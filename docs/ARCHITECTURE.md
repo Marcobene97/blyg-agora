@@ -1,4 +1,4 @@
-# blyg-agora — Architecture
+# blyg-agora architecture
 
 *How everything ties together. The visual version is [architecture.html](../architecture.html).*
 
@@ -8,10 +8,7 @@ blyg-agora ("The Grove") is a **semantic layer for a personal corpus**: it inges
 write in (blygs, Logseq, blog posts, your Goodreads export), asks an LLM of your choice to place every
 document and book on a small theme tree, derives four **lenses** from (tree, docs, books), renders them
 as an offline iPhone-ready PWA, and publishes a **grove-report thread** as a static, spec-compliant Blygger
-blyg. That published blyg is itself a soil the tool can re-ingest — the loop closes.
-
-The hackathon fit: scoring is commits on one public repo, so the winning artifact is a **live,
-self-demonstrating loop**, not a slide deck. Every run of the tool produces publishable evidence.
+blyg. That published blyg is itself a soil the tool can re-ingest, which closes the loop: every run produces something publishable.
 
 ## 2. The pipeline
 
@@ -117,7 +114,7 @@ warning; unresolvable directive → inert + warning. The tool degrades, it never
 
 ## 8. Review steps (how to check a change)
 
-1. `bash verify.sh` must be green (compile + 17 tests + demo + spec spot-checks).
+1. `bash verify.sh` must be green (compile + unit tests + demo + spec spot-checks).
 2. Run `python3 grove.py demo` and open `demo/site/index.html` — the four tabs must render.
 3. `cat demo/blyg-out/blyg.json` — `"blyg":"0.3"`, `level:2`; `feed.xml` contains `<blyg:manifest>`.
 4. Diff-review rule: anything touching `publisher.py` must keep the wire tokens verbatim
@@ -125,7 +122,7 @@ warning; unresolvable directive → inert + warning. The tool degrades, it never
 5. Ownership review: `git log --author` should show only the repo owner; nothing is pushed to main without review
    without the owner's go.
 
-## 9. Position vs the example repos
+## 9. Related projects
 
 | Example repo | What it does | blyg-agora's difference |
 |---|---|---|
