@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-const LAYER_Y = [0, 16, 32, 44];
+const LAYER_Y = [0, 24, 46, 64];
 const LAYER_NAMES = ['', 'L1 · THEMES', 'L2 · THREADS', 'L3 · NOTES & BOOKS'];
 const MOMENTUM = { active: 1, cooling: 0.62, undated: 0.55, dormant: 0.28 };
 const BOOK = new THREE.Color('#ffc46b');
@@ -75,7 +75,7 @@ export function createScene(stage, labelHost) {
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.9, 0.6, 0.1);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.62, 0.5, 0.22);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -129,7 +129,7 @@ export function createScene(stage, labelHost) {
 
   function plate(y, radius, name, parent) {
     const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 96),
-                                new THREE.MeshBasicMaterial(additive({ map: PLATE, color: 0x3a7bd5, opacity: 0.5, side: THREE.DoubleSide })));
+                                new THREE.MeshBasicMaterial(additive({ map: PLATE, color: 0x3a7bd5, opacity: 0.16, side: THREE.DoubleSide })));
     disc.rotation.x = -Math.PI / 2;
     disc.position.y = y;
     parent.add(disc);
@@ -169,11 +169,11 @@ export function createScene(stage, labelHost) {
     const core = new THREE.Mesh(new THREE.IcosahedronGeometry(2.4, 1),
                                 new THREE.MeshBasicMaterial({ color: 0x9fe8ff, wireframe: true, transparent: true, opacity: 0.9 }));
     core.userData.spin = true;
-    g0.add(core, glow(0x7fdcff, 18, 0.9));
-    const coreDot = new THREE.Mesh(new THREE.SphereGeometry(0.9, 24, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    g0.add(core, glow(0x7fdcff, 12, 0.6));
+    const coreDot = new THREE.Mesh(new THREE.SphereGeometry(0.8, 24, 12), new THREE.MeshBasicMaterial({ color: 0x9fe8ff }));
     g0.add(coreDot);
     const you = label('YOU', 'lbl-theme', '#9fe8ff', `${data.counts.notes} notes · ${data.counts.books} books`);
-    you.position.set(0, -4.5, 0);
+    you.position.set(0, -6, 0);
     g0.add(you);
     const floor = new THREE.PolarGridHelper(R1 * 0.75, 16, 6, 96, 0x16305a, 0x0d1d38);
     floor.material.transparent = true;
@@ -201,14 +201,14 @@ export function createScene(stage, labelHost) {
 
       const orb = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16), new THREE.MeshBasicMaterial({ color: color.clone().multiplyScalar(0.35 + m) }));
       orb.position.copy(pos);
-      const halo1 = glow(color, r * 6, 0.85 * m);
+      const halo1 = glow(color, r * 4.5, 0.7 * m);
       halo1.position.copy(pos);
       const info = { type: 'theme', theme: t.name, label: t.name, sub: `${t.notes} notes · ${t.momentum}` };
       orb.userData = { ...info, base: orb.material.color.clone(), glow: halo1, pulse: t.momentum === 'active', r };
       g1.add(orb, halo1);
       pickables.push(orb);
       const tl = label(t.name, 'lbl-theme', t.color, `${t.notes} notes · ${t.momentum}`);
-      tl.position.set(pos.x, pos.y + r + 2, pos.z);
+      tl.position.set(pos.x, pos.y - r - 3.2, pos.z);
       g1.add(tl);
       nodes.push({ kind: 'theme', theme: t.name, obj: orb, label: tl, pos });
 
@@ -334,8 +334,9 @@ export function createScene(stage, labelHost) {
     halo = new THREE.Sprite(new THREE.SpriteMaterial(additive({ map: GLOW, color: 0xffffff, opacity: 0 })));
     world.add(halo);
 
-    const dist = outer * 2.5;
-    overview = { pos: new THREE.Vector3(dist * 0.55, LAYER_Y[2] + dist * 0.42, dist * 0.7), target: new THREE.Vector3(0, LAYER_Y[2] - 4, 0) };
+    // a low, side-on view so the layers read as stacked planes rather than one disc
+    const dist = outer * 2.6;
+    overview = { pos: new THREE.Vector3(dist * 0.6, LAYER_Y[1] + dist * 0.22, dist * 0.78), target: new THREE.Vector3(0, LAYER_Y[1] + 4, 0) };
     camera.position.copy(overview.pos);
     controls.target.copy(overview.target);
     applyFocus();
@@ -500,9 +501,10 @@ export function createScene(stage, labelHost) {
   new ResizeObserver(resize).observe(stage);
   resize();
 
-  const clock = new THREE.Clock();
-  renderer.setAnimationLoop(() => {
-    const t = clock.getElapsedTime();
+  const timer = new THREE.Timer();
+  renderer.setAnimationLoop((now) => {
+    timer.update(now);
+    const t = timer.getElapsed();
     if (tweens) {
       tweens.t = Math.min(1, tweens.t + 0.022);
       const e = 1 - Math.pow(1 - tweens.t, 3);
@@ -514,7 +516,7 @@ export function createScene(stage, labelHost) {
     if (!reduceMotion) {
       world.traverse((o) => {
         if (o.userData.spin) o.rotation.y = t * 0.3;
-        if (o.userData.pulse && o.userData.glow) o.userData.glow.scale.setScalar(o.userData.r * 6 * (1 + 0.09 * Math.sin(t * 2.2)));
+        if (o.userData.pulse && o.userData.glow) o.userData.glow.scale.setScalar(o.userData.r * 4.5 * (1 + 0.09 * Math.sin(t * 2.2)));
         if (o.userData.drift) o.rotation.y = t * 0.01;
       });
       for (const s of bridgePulses) s.position.copy(s.userData.curve.getPoint((t * 0.12 + s.userData.offset) % 1));

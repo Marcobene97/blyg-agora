@@ -146,9 +146,9 @@ input:focus { outline: 1px solid var(--accent); }
 .d-snippet { color: #c4d0e6; white-space: pre-wrap; margin: 0 0 12px; }
 .d-link { color: var(--accent); }
 
-.observations { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 10; display: flex; gap: 8px;
-                max-width: calc(100vw - 32px); overflow-x: auto; padding: 2px; }
-.obs { flex: none; max-width: 320px; padding: 10px 14px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line);
+.observations { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 10; display: flex; flex-wrap: wrap;
+                justify-content: center; gap: 8px; width: min(1100px, calc(100vw - 32px)); max-height: 30vh; overflow: hidden; padding: 2px; }
+.obs { flex: 0 1 auto; max-width: 340px; padding: 10px 14px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line);
        backdrop-filter: blur(12px); text-align: left; font-size: 13px; line-height: 1.4; }
 .obs:hover { border-color: var(--accent); }
 .obs::before { content: "◆ "; color: var(--accent); }

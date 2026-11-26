@@ -302,7 +302,7 @@ function renderOutline() {
 }
 
 function renderObservations() {
-  $('#observations').replaceChildren(...grove.observations.map((o) =>
+  $('#observations').replaceChildren(...grove.observations.slice(0, 4).map((o) =>
     h('button', { class: 'obs', type: 'button', on: { click: () => {
       const f = o.focus || {};
       if (f.theme) select({ type: 'theme', theme: f.theme });
@@ -325,7 +325,7 @@ function select(sel) {
   document.querySelectorAll('#outline [data-theme]').forEach((b) => b.classList.toggle('on', sel?.theme === b.dataset.theme));
   const panel = $('#detail'), body = $('#detail-body');
   if (!sel) return void (panel.hidden = true);
-  body.replaceChildren(...detail(sel));
+  body.replaceChildren(...detail(sel).filter(Boolean));
   panel.hidden = false;
   panel.scrollTop = 0;
 }
