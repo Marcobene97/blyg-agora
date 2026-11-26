@@ -326,7 +326,7 @@ export function createScene(stage, labelHost) {
       gem.userData = { type: 'voice', origin: v.origin, base: gem.material.color.clone(), glow: shine, spin: true };
       gv.add(gem, shine);
       pickables.push(gem);
-      const l = label(v.source, 'lbl-thread', '#d6c8ff');
+      const l = label(v.source, 'lbl-thread voice', '#d6c8ff');
       l.position.set(p.x, p.y + 2.4, p.z);
       gv.add(l);
       nodes.push({ kind: 'voice', origin: v.origin, themes: Object.keys(v.themes), obj: gem, label: l, pos: p });
@@ -398,6 +398,8 @@ export function createScene(stage, labelHost) {
       if (ud.baseOpacity !== undefined) n.obj.material.opacity = ud.baseOpacity * (lit ? 1 : 0.15);
       if (ud.glow) ud.glow.material.opacity = (ud.glowBase ??= ud.glow.material.opacity) * k;
       n.label?.element.classList.toggle('dim', !lit);
+      // thread labels crowd the plate, so they appear only for the theme in focus
+      if (n.kind === 'thread') n.label.element.classList.toggle('shown', Boolean(f && lit));
     }
     if (notePoints) {
       const col = notePoints.geometry.attributes.color;
@@ -443,11 +445,14 @@ export function createScene(stage, labelHost) {
     focusState = sel && Object.keys(sel).length ? sel : null;
     applyFocus();
     const p = positionOf(focusState);
-    halo.material.opacity = p ? 0.9 : 0;
+    halo.material.opacity = p ? 0.5 : 0;
     if (p) {
       halo.position.copy(p);
-      halo.scale.setScalar(focusState.item ? 5 : focusState.thread ? 8 : 12);
-      flyTo(p, focusState.item ? 18 : focusState.thread ? 30 : focusState.bridge ? 70 : focusState.voice ? 55 : 48);
+      halo.scale.setScalar(focusState.item ? 4 : focusState.thread ? 6 : focusState.voice ? 5 : 9);
+      const themeOnly = focusState.theme && !focusState.thread && !focusState.item;
+      // a theme is framed together with its threads one plate up
+      const aim = themeOnly ? p.clone().setY((LAYER_Y[1] + LAYER_Y[2]) / 2) : p;
+      flyTo(aim, focusState.item ? 18 : focusState.thread ? 30 : focusState.bridge ? 70 : focusState.voice ? 55 : 64);
     } else if (overview) {
       tweens = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: overview.pos.clone(), toTarget: overview.target.clone() };
     }
@@ -557,7 +562,7 @@ export function createScene(stage, labelHost) {
         if (o.userData.drift) o.rotation.y = t * 0.01;
       });
       for (const s of bridgePulses) s.position.copy(s.userData.curve.getPoint((t * 0.12 + s.userData.offset) % 1));
-      if (halo && halo.material.opacity) halo.material.opacity = 0.6 + 0.3 * Math.sin(t * 3);
+      if (halo && halo.material.opacity) halo.material.opacity = 0.35 + 0.15 * Math.sin(t * 3);
     }
     composer.render();
     labels.render(scene, camera);

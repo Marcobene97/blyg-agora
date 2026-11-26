@@ -28,7 +28,9 @@ code { font-family: var(--mono); font-size: 0.9em; color: #b9c8e6; }
        text-shadow: 0 0 8px rgba(0, 0, 0, 0.9); transition: opacity 0.3s; }
 .lbl-theme { font-size: 12px; font-weight: 600; }
 .lbl-theme small { display: block; font-size: 10px; font-weight: 400; color: var(--dim); letter-spacing: 0.08em; }
-.lbl-thread { font-size: 10px; opacity: 0.75; }
+.lbl-thread { font-size: 10px; opacity: 0; }
+.lbl-thread.shown, .lbl-thread.voice { opacity: 0.85; }
+.lbl-thread.dim:not(.voice) { opacity: 0; }
 .lbl-layer { font-size: 10px; color: var(--faint); letter-spacing: 0.25em; }
 .lbl.dim { opacity: 0.15; }
 
