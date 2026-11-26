@@ -1,9 +1,5 @@
-config.json
-state/
-site/
-blyg-out/
-demo/
 __pycache__/
 *.pyc
 .DS_Store
 .env
+web/vendor/
