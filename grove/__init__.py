@@ -1,1 +1,1 @@
-"""Grove package: blyg-agora semantic layer."""
+"""Grove: your notes and reading as a tree of themes, in layers."""
